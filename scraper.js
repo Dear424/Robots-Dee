@@ -1,5 +1,7 @@
 const { chromium } = require('playwright');
 const axios = require('axios');
+const fs = require('fs');
+const FormData = require('form-data');
 
 // 🔐 ดึงค่า Webhook URL จาก GitHub Secrets
 const DISCORD_WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
@@ -12,6 +14,28 @@ async function sendNotification(lead) {
   
   if (DISCORD_WEBHOOK_URL && DISCORD_WEBHOOK_URL.includes('discord')) {
     await axios.post(DISCORD_WEBHOOK_URL, { content: message }).catch((err) => console.log('Webhook error:', err.message));
+  }
+}
+
+// 📸 ฟังก์ชันแคปหน้าจอและส่งรูปเข้า Discord
+async function sendDebugScreenshot(page, keyword) {
+  if (!DISCORD_WEBHOOK_URL) return;
+
+  const screenshotPath = 'debug_tiktok.png';
+  try {
+    // แคปภาพหน้าจอ ณ วินาทีนั้น
+    await page.screenshot({ path: screenshotPath, fullPage: true });
+
+    const form = new FormData();
+    form.append('content', `📸 **[Debug Screen]** สิ่งที่บอทเห็นเมื่อค้นหาคีย์เวิร์ด: "${keyword}"`);
+    form.append('file', fs.createReadStream(screenshotPath));
+
+    await axios.post(DISCORD_WEBHOOK_URL, form, {
+      headers: form.getHeaders()
+    });
+    console.log(`📸 ยิงรูป Debug สำหรับคีย์เวิร์ด "${keyword}" เข้า Discord เรียบร้อย!`);
+  } catch (err) {
+    console.log('⚠️ ส่งรูป Debug ไม่สำเร็จ:', err.message);
   }
 }
 
@@ -43,6 +67,9 @@ async function runScraper() {
       await page.goto(searchUrl, { waitUntil: 'domcontentloaded', timeout: 20000 });
       await page.waitForTimeout(4000);
 
+      // 📸 แคปหน้าจอยิงเข้า Discord ทันทีหลังเปิดหน้า TikTok
+      await sendDebugScreenshot(page, keyword);
+
       const items = await page.$$eval('[data-e2e="search_top-item"]', (nodes) => {
         return nodes.map(n => {
           const linkEl = n.querySelector('a');
@@ -66,6 +93,8 @@ async function runScraper() {
       }
     } catch (err) {
       console.log(`⚠️ Skip "${keyword}" (Timeout or Blocked)`);
+      // ถ้าเกิด Error ก็ให้แคปภาพส่งมาดูด้วยว่าติดอะไร
+      await sendDebugScreenshot(page, `${keyword}_ERROR`);
     }
   }
 

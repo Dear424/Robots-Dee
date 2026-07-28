@@ -11,15 +11,20 @@ async function sendNotification(lead) {
   const message = `🚀 **พบ Lead เจ้าของแบรนด์ใหม่! (PHANAVEC)**\n👤 **User:** ${lead.username}\n📝 **Caption:** ${lead.caption}\n🔗 **Link:** ${lead.url}`;
   
   if (DISCORD_WEBHOOK_URL && DISCORD_WEBHOOK_URL.includes('discord')) {
-    await axios.post(DISCORD_WEBHOOK_URL, { content: message }).catch(() => {});
+    await axios.post(DISCORD_WEBHOOK_URL, { content: message }).catch((err) => console.log('Webhook error:', err.message));
   }
 }
 
 async function runScraper() {
   console.log('🚀 Starting Cloud Scraper on Codespaces...');
   
+  // 🔔 ส่งข้อความทดสอบว่า Webhook เชื่อมติดไหมทันทีที่เริ่มรัน
+  if (DISCORD_WEBHOOK_URL) {
+    await axios.post(DISCORD_WEBHOOK_URL, { content: '🟢 **บอท PHANAVEC เริ่มต้นทำงานแล้ว!** กำลังค้นหา Lead ใน TikTok...' }).catch(() => {});
+  }
+  
   const browser = await chromium.launch({ 
-    headless: true, // รันเบื้องหลังบน Cloud Server
+    headless: true, 
     args: ['--no-sandbox', '--disable-setuid-sandbox'] 
   });
   
